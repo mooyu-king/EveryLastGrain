@@ -1,0 +1,7 @@
+/.wrangler/
+/.env*
+/node_modules/
+/AGENTS.md
+/HANDOFF.md
+/PRD.md
+*.log

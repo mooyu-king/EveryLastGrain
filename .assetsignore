@@ -1,0 +1,13 @@
+.git/
+.github/
+.gitignore
+.assetsignore
+README*.md
+wrangler.jsonc
+.wrangler/
+node_modules/
+AGENTS.md
+HANDOFF.md
+PRD.md
+.env*
+*.log

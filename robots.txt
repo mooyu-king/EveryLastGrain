@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://everylastgraingame.online/sitemap.xml
