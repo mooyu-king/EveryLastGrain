@@ -6,6 +6,7 @@ const reload = document.querySelector('#reload-button');
 const fullscreen = document.querySelector('#fullscreen-button');
 const stage = document.querySelector('#stage');
 const status = document.querySelector('#game-status');
+let loadingTimeout;
 
 function openGame() {
   const frame = document.createElement('iframe');
@@ -15,10 +16,15 @@ function openGame() {
   frame.allowFullscreen = true;
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
 
-  const loadingMessage = 'Opening the game. The first download can take a moment.';
-  status.textContent = loadingMessage;
+  clearTimeout(loadingTimeout);
+  status.textContent = 'Opening the game. The first download can take a moment.';
+  loadingTimeout = setTimeout(() => {
+    if (frame.isConnected) status.textContent = 'The player is taking longer than expected. See Loading Help or select Reload game.';
+  }, 30000);
   frame.addEventListener('load', () => {
-    if (frame.isConnected) status.textContent = 'Click inside the game to start. If the player stalls, use Reload game.';
+    if (!frame.isConnected) return;
+    clearTimeout(loadingTimeout);
+    status.textContent = 'Wait for the game’s title screen, then click inside to start.';
   }, { once: true });
   gameSlot.replaceChildren(frame);
   document.querySelector('#cover').hidden = true;

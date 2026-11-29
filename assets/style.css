@@ -294,6 +294,15 @@ html {
   flex: none;
 }
 
+.play-summary {
+  margin-bottom: .55rem;
+  color: var(--muted);
+  font-size: .93rem;
+  line-height: 1.35;
+  text-align: justify;
+  text-align-last: start;
+}
+
 .stage {
   position: relative;
   aspect-ratio: 16/9;
@@ -395,6 +404,20 @@ html {
 .stage-bar p {
   flex: 1;
   line-height: 1.35;
+}
+
+.play-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: .45rem;
+  margin-top: .75rem;
+}
+
+.play-shortcuts .button {
+  padding-inline: .35rem;
+  font-size: .84rem;
+  text-align: center;
+  white-space: normal;
 }
 
 .intro,.section,.legal {
@@ -783,6 +806,54 @@ dialog p {
   }
 }
 
+@media(max-width:920px) and (max-height:500px) and (orientation:landscape) {
+  .play-section {
+    width: min(100%,max(16rem,calc((100svh - 183px)*16/9)));
+    padding-top: 8px;
+  }
+  .play-section .title-row {
+    gap: .55rem;
+    margin-bottom: 4px;
+  }
+  .play-section .game-title {
+    font-size: clamp(1.18rem,3.5vw,1.72rem);
+  }
+  .play-summary {
+    margin-bottom: .35rem;
+    font-size: .82rem;
+  }
+}
+
+@media(min-width:650px) and (max-width:920px) and (max-height:500px) and (orientation:landscape) {
+  .header-row {
+    min-height: 56px;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    column-gap: .6rem;
+    padding-block: 4px;
+  }
+  .nav {
+    grid-column: 2;
+    grid-row: 1;
+    width: min(100%,29rem);
+    gap: 4px;
+  }
+  .nav-button {
+    flex-direction: column;
+    gap: 2px;
+    font-size: .7rem;
+  }
+  .nav-button svg {
+    width: 14px;
+    height: 14px;
+  }
+  .install {
+    grid-column: 3;
+  }
+  .play-section {
+    width: min(100%,calc((100svh - 142px)*16/9));
+  }
+}
+
 [hidden] {
   display: none!important;
 }
@@ -967,6 +1038,24 @@ dialog p {
 .checklist-progress progress {
   width: min(30%,12rem);
   accent-color: var(--gold);
+}
+
+.checklist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .85rem;
+  margin-bottom: .75rem;
+}
+
+.checklist-actions p {
+  color: var(--muted);
+}
+
+#find-filter[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #4a3020;
+  color: #fff0d8;
 }
 
 .find-list {
