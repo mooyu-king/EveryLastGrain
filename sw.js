@@ -1,4 +1,4 @@
-const cacheName = 'every-last-grain-shell-v10';
+const cacheName = 'every-last-grain-shell-v11';
 const shell = ['/', '/guide/', '/assets/style.css', '/assets/app.js', '/assets/guide.js', '/assets/first-dig.webp', '/assets/mark-64.png'];
 
 self.addEventListener('install', (event) => {
