@@ -1,5 +1,5 @@
 (()=>{
- const data=[{"title":"Block Puzzle Torture","path":"/block-puzzle-torture/","cover":"/arcade/block-puzzle-torture/puzzletorture-bay-preview.webp","source":"https://puzzletorture.org","hook":"Find the heart beneath the pattern","drill":[["edge","One open cell sits behind a narrow bend. Inspect which shape?","A square","A matching elbow","1","The elbow can reach inside the bend without covering water."],["stars","The board is filled but a heart is visible. What do you check?","Face placement","Sound level","0","A face must land directly over the heart."]]}],host=location.hostname,home=()=>location.pathname==='/',select=s=>document.querySelector(s)
+ const data=[{"title":"Block Puzzle Torture","path":"/block-puzzle-torture/","cover":"/arcade/block-puzzle-torture/puzzletorture-bay-preview.webp","source":"https://puzzletorture.org","hook":"Find the heart beneath the pattern","drill":[["edge","One open cell sits behind a narrow bend. Inspect which shape?","A square","A matching elbow","1","The elbow can reach inside the bend without covering water."],["stars","The board is filled but a heart is visible. What do you check?","Face placement","Sound level","0","A face must land directly over the heart."]]},{"player":"/player/pokemon-puzzle/","title":"Pokémon Puzzle","path":"/pokemon-puzzle/","cover":"/arcade/pokemon-puzzle/everylastgraingame-pokemon-puzzle-0.webp","source":"https://puzzletorture.org","hook":"Trace Every Point in a Winning Chain","drill":[["Receipt","Three shield layers vanish. What is their separate value?","Thirty points","One hundred fifty points","1","Each layer is worth fifty."],["Wave timing","Which raises the wave multiplier for falling tiles?","A fresh line after the drop","Two lines in the first clear","0","A new wave advances the multiplier."]]}],host=location.hostname,home=()=>location.pathname==='/',select=s=>document.querySelector(s)
  const el=(tag,c,html)=>{const x=document.createElement(tag);x.className=c;x.innerHTML=html;return x}
  const links=data.map(g=>'<a href="'+g.path+'">'+g.title+'</a>').join('')
  const cards=data.map(g=>'<a href="'+g.path+'"><img loading="lazy" width="160" height="90" alt="'+g.title+' game cover" src="'+g.cover+'"><span><b>'+g.title+'</b><small>'+g.hook+'</small></span><span aria-hidden="true">↗</span></a>').join('')
@@ -53,9 +53,9 @@
  open.onclick=()=>{
  stop();frame?.remove();delete player.dataset.ready
  frame=document.createElement('iframe');frame.title=current.title;frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin'
- frame.src=current.source+'/play/';box.classList.add('arc-running');open.hidden=true;back.hidden=false;box.append(frame);msg.textContent='Opening game…';box.scrollIntoView({block:'center',behavior:'instant'})
+ frame.src=current.source+(current.player||'/play/');box.classList.add('arc-running');open.hidden=true;back.hidden=false;box.append(frame);msg.textContent='Opening game…';box.scrollIntoView({block:'center',behavior:'instant'})
  timer=setInterval(()=>frame?.contentWindow?.postMessage('check-game',current.source),350)
- deadline=setTimeout(()=>{reset();msg.textContent='The game did not respond. Try again or open the official site.';open.querySelector('span').textContent='Try again'},22000)
+ deadline=setTimeout(()=>{reset();msg.textContent='The game did not respond. Check your connection and try again.';open.querySelector('span').textContent='Try again'},22000)
  }
  back.onclick=reset
  zoom.onclick=async()=>{if(document.fullscreenElement){await document.exitFullscreen();return}
