@@ -1,5 +1,5 @@
 (()=>{
- const data=[{"title":"Block Puzzle Torture","path":"/block-puzzle-torture/","cover":"/arcade/block-puzzle-torture/puzzletorture-bay-preview.webp","source":"https://puzzletorture.org","hook":"Find the heart beneath the pattern","drill":[["edge","One open cell sits behind a narrow bend. Inspect which shape?","A square","A matching elbow","1","The elbow can reach inside the bend without covering water."],["stars","The board is filled but a heart is visible. What do you check?","Face placement","Sound level","0","A face must land directly over the heart."]]},{"player":"/player/pokemon-puzzle/","title":"Pokémon Puzzle","path":"/pokemon-puzzle/","cover":"/arcade/pokemon-puzzle/everylastgraingame-pokemon-puzzle-0.webp","source":"https://puzzletorture.org","hook":"Trace Every Point in a Winning Chain","drill":[["Receipt","Three shield layers vanish. What is their separate value?","Thirty points","One hundred fifty points","1","Each layer is worth fifty."],["Wave timing","Which raises the wave multiplier for falling tiles?","A fresh line after the drop","Two lines in the first clear","0","A new wave advances the multiplier."]]}],host=location.hostname,home=()=>location.pathname==='/',select=s=>document.querySelector(s)
+ const data=[{"title":"Eat the Earth · Crumb Coast","hook":"3D cake game · Solo or local relay","path":"/eat-the-earth/","cover":"/arcade/coast/everylastgraingame-coast-cover.webp"},{"title":"Block Puzzle Torture","path":"/block-puzzle-torture/","cover":"/arcade/block-puzzle-torture/puzzletorture-bay-preview.webp","source":"https://puzzletorture.org","hook":"Find the heart beneath the pattern","drill":[["edge","One open cell sits behind a narrow bend. Inspect which shape?","A square","A matching elbow","1","The elbow can reach inside the bend without covering water."],["stars","The board is filled but a heart is visible. What do you check?","Face placement","Sound level","0","A face must land directly over the heart."]]},{"player":"/player/pokemon-puzzle/","title":"Pokémon Puzzle","path":"/pokemon-puzzle/","cover":"/arcade/pokemon-puzzle/everylastgraingame-pokemon-puzzle-0.webp","source":"https://puzzletorture.org","hook":"Trace Every Point in a Winning Chain","drill":[["Receipt","Three shield layers vanish. What is their separate value?","Thirty points","One hundred fifty points","1","Each layer is worth fifty."],["Wave timing","Which raises the wave multiplier for falling tiles?","A fresh line after the drop","Two lines in the first clear","0","A new wave advances the multiplier."]]}],host=location.hostname,home=()=>location.pathname==='/',select=s=>document.querySelector(s)
  const el=(tag,c,html)=>{const x=document.createElement(tag);x.className=c;x.innerHTML=html;return x}
  const links=data.map(g=>'<a href="'+g.path+'">'+g.title+'</a>').join('')
  const cards=data.map(g=>'<a href="'+g.path+'"><img loading="lazy" width="160" height="90" alt="'+g.title+' game cover" src="'+g.cover+'"><span><b>'+g.title+'</b><small>'+g.hook+'</small></span><span aria-hidden="true">↗</span></a>').join('')
@@ -20,7 +20,7 @@
  }
  if(home()&&!select('.arc-news')){
  const old=select('.campus-ticker,.medical-updates,.latest-strip,.grain-ticker')
- const announcements=data.map(g=>'<a href="'+g.path+'" target="_blank" rel="noopener noreferrer">'+g.title+' · '+g.hook+' ↗</a>').join('')
+ const announcements=data.map(g=>'<a href="'+g.path+'" target="_blank" rel="noopener noreferrer" aria-label="'+g.title+' · '+g.hook+' (opens in a new tab)">'+g.title+' · '+g.hook+' ↗</a>').join('')
  const existing=old?[...old.querySelectorAll('a')].filter(a=>!a.closest('[aria-hidden="true"]')).map(a=>a.cloneNode(true)):[]
  let group=el('div','arc-group',announcements)
  for(const link of existing)if(![...group.querySelectorAll('a')].some(a=>a.href===link.href)){const l=el('a','','');l.href=link.href;l.textContent=link.textContent.trim();l.target='_blank';l.rel='noopener noreferrer';group.append(l)}
@@ -37,7 +37,9 @@
  let pending=false
  function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;update()})}}
  update()
- new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true})
+ new MutationObserver(changes=>{
+ if(changes.some(m=>!m.target.closest?.('.coast')))schedule()
+ }).observe(document.body,{childList:true,subtree:true})
  document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const d of document.querySelectorAll('.arc-extra[open],details[data-play][open]')){d.open=false;d.querySelector('summary').focus()}})
  const player=select('.arc-player')
  if(!player)return

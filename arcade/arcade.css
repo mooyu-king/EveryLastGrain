@@ -20,7 +20,10 @@
 .arc-news>div{overflow:hidden;flex:1;min-width:0}
 .arc-news .arc-track,.arc-group{display:flex;width:max-content;align-items:center;flex:none}
 .arc-track{animation:arc-loop 100s linear infinite}
-.arc-group{gap:42px;padding-right:42px;min-width:100%;justify-content:space-around}
+.arc-group{gap:42px;padding-right:42px;min-width:0;justify-content:flex-start}
+.arc-news .arc-track{min-width:200%}
+.arc-news .arc-track .arc-group{flex:1 0 max-content}
+@media(prefers-reduced-motion:reduce){.arc-news .arc-track{animation:arc-loop 100s linear infinite!important}.arc-news.arc-pause .arc-track,.arc-news .arc-track:focus-within{animation-play-state:paused!important}}
 .arc-group a{white-space:nowrap;min-height:44px;display:flex;align-items:center;color:inherit;text-decoration:none;font:600 14px system-ui}
 @keyframes arc-loop{0%,4%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 .arc-news.arc-pause .arc-track,.arc-track:focus-within{animation-play-state:paused}
@@ -30,6 +33,7 @@
 .arc-cards a{display:flex;align-items:center;gap:14px;border:1px solid var(--aline);border-radius:16px;padding:12px;background:var(--apanel);text-decoration:none;color:inherit}
 .arc-cards img{display:block;object-fit:cover;width:32%;height:auto;aspect-ratio:16/9;border-radius:9px}
 .arc-cards small,.arc-cards b{font:550 13px/1.45 system-ui;color:inherit;display:block}
+.arc-cards small{text-align:justify;text-align-last:start}
 .arc-cards b{font-size:16px;font-weight:760;margin-bottom:4px;color:var(--aac)}
 .arc-cards a:hover,.arc-page button:hover,.arc-extra a:hover{border-color:var(--aac)}
 body.arc-root{background:var(--abg);margin:0;display:block;min-width:0;color:var(--aink);font:16px/1.6 system-ui,sans-serif}
