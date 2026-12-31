@@ -1,4 +1,5 @@
 import {fresh,act,star,crewLeg,helm,canSlice,switchTool,toolBonus,parseVoyage,logScore,dayUTC,dateLabel,chart,par,toll,size,checkSave,validBook,shareCode,invite,challengeVerb,medal,FLAVORS,MAX_BITES} from './rules.js';
+import {ORBIT,readyPerks,validFeast,learn,boost,orderFor,updateOrder} from './roam.js';
 const $=id=>document.getElementById(id), game=$('play'),screen=$('ocean'),shade=game.querySelector('.shade');
 const symbol=n=>$('icons').querySelector('.i-'+n).cloneNode(true);
 const narrow=matchMedia('(max-width: 720px), (max-height: 520px) and (orientation: landscape)');
@@ -20,6 +21,8 @@ function loadVoyage(){
  return a===null?read(saveKey+'.bak',checkSave,null):a;
 }
 let save=loadVoyage();
+const feastKey='crumbCoast.feast.v1'+scope;
+let feast=read(feastKey,validFeast,null);
 const log=read(recordKey,validBook,{daily:{},discoveries:[],rush:0});
 let audioOn=log.sound!==false,audio;
 function unlock(){
@@ -29,6 +32,30 @@ function unlock(){
 function sfx(kind){
  if(!audioOn||!audio)return;
  const now=audio.currentTime;
+ if(kind==='crack'||kind==='chomp'){
+  // Short filtered crumbs, then a rounded lip pop and a soft lower gulp.
+  const noise=(offset,seconds,frequency,volume)=>{
+   const size=Math.ceil(seconds*audio.sampleRate),buf=audio.createBuffer(1,size,audio.sampleRate),data=buf.getChannelData(0);
+   for(let j=0;j<size;j++)data[j]=(Math.random()*2-1)*Math.pow(1-j/size,2.35)*volume;
+   const src=audio.createBufferSource(),filter=audio.createBiquadFilter();
+   src.buffer=buf;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.75;
+   src.connect(filter).connect(audio.destination);src.start(now+offset);
+  };
+  const pop=(at,from,to,duration,vol)=>{
+   const o=audio.createOscillator(),g=audio.createGain(),start=now+at;
+   o.frequency.setValueAtTime(from,start);o.frequency.exponentialRampToValueAtTime(to,start+duration);
+   g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(vol,start+.012);g.gain.exponentialRampToValueAtTime(.0001,start+duration);
+   o.connect(g).connect(audio.destination);o.start(start);o.stop(start+duration);
+  };
+  if(kind==='crack'){
+   for(let n=0;n<5;n++)noise(n*.018,.064,1700+Math.random()*3900,.16);
+   pop(0,280,72,.14,.135);
+  }else{
+   noise(0,.107,1200,.24);noise(.041,.087,3100,.17);noise(.102,.094,800,.19);
+   pop(.012,448,136,.12,.16);pop(.123,128,304,.125,.117);pop(.196,212,66,.152,.14);
+  }
+  return;
+ }
  const snap=kind==='post'||kind==='gulp'||kind==='whole';
  const win=kind==='heart'||kind==='light';
  const osc=audio.createOscillator(),gain=audio.createGain();
@@ -41,6 +68,7 @@ function sfx(kind){
  const src=audio.createBufferSource();src.buffer=buf;src.connect(audio.destination);src.start();
 }
 let s=fresh(),active=false,view=null,panel='',recent=[],pointer,holdTimer,lastFrame=0,flash,noticeTimer,lastAction=0;
+let queued=null,stickPointer=null,arrive=false,changeTool=false;
 let opening,buttonHold=false,previousFocus,claim=invite(new URL(location.href).searchParams.get('challenge')||'');
 let pressed=new Set();
 function notice(t,ms=1800){
@@ -52,10 +80,11 @@ function label(id,title,n){
  if(n)b.replaceChildren(symbol(n));
 }
 function clearHold(){
- clearTimeout(holdTimer);buttonHold=false;pointer=null;
+ clearTimeout(holdTimer);buttonHold=false;pointer=null;queued=null;
 }
 function release(){
- clearHold();pressed.clear();view?.move(0,0);
+ if(changeTool)$('utensil').querySelector('span').textContent=s.tool==='ribbon'?'Scoop':'Slice';
+ clearHold();pressed.clear();arrive=false;changeTool=false;stickPointer=null;$('stick').firstElementChild.style.transform='';view?.move(0,0);
 }
 function overlay(){
  const expanded=!!document.fullscreenElement||game.classList.contains('expanded');
@@ -97,19 +126,27 @@ function nextPlayer(){
 }
 $('relay').onclick=()=>{unlock();relayMenu()};
 $('utensil').onclick=()=>{
- if(!active||panel||!switchTool(s))return;
- release();view.sync(s,false);syncHud();persist();screen.focus({preventScroll:true});
+ if(!active||panel||!canSlice(s))return;
+ if(view.busy()){
+  changeTool=!changeTool;
+  $('utensil').querySelector('span').textContent=changeTool?'…':(s.tool==='ribbon'?'Scoop':'Slice');
+  return;
+ }
+ if(!switchTool(s))return;
+ view.sync(s,false);syncHud();persist();screen.focus({preventScroll:true});
  notice(s.tool==='ribbon'?'Ribbon blade · Wide, flat cuts':'Shell scoop · Deep, round cuts',1250);
 };
+$('voyage').onclick=()=>{unlock();launch('voyage',dayUTC(),!!save)};
 function menu(){
  souvenir=null;
  active=false;panel='';s=fresh();recent=[];release();notice('');
  shade.hidden=true;$('hud').hidden=true;$('deck').hidden=false;$('pause').hidden=true;
  if(claim&&claim.day<dayUTC()-6)claim=null;
+ $('voyage').querySelector('span').textContent=save?'Resume voyage':'Voyage';
  const voyage=claim?$('daily'):$('start'),puzzle=claim?$('start'):$('daily');
  voyage.querySelector('svg').replaceWith(symbol('play'));
- voyage.querySelector('span').textContent=save?'Continue':'Play';
- voyage.onclick=()=>{unlock();launch('voyage',dayUTC(),!!save)};
+ voyage.querySelector('span').textContent=feast?'Continue':'Play';
+ voyage.onclick=()=>{unlock();launch('roam',dayUTC(),!!feast)};
  puzzle.querySelector('svg').replaceWith(symbol('calendar'));
  puzzle.querySelector('span').textContent=claim?'Challenge':'Daily Bite';
  puzzle.onclick=()=>{unlock();dailyMenu()};
@@ -120,7 +157,20 @@ function menu(){
 function syncHud(){
  const daily=s.mode==='daily',rush=s.mode==='rush',phase=s.phase;
  const count=Number(!!(s.posts&1))+Number(!!(s.posts&2));
+ const island=phase==='island';
+ $('island-hud').hidden=!island;
+ $('orbit').hidden=!island||s.harvest<ORBIT;
+ $('marker').classList.toggle('aim',island);
+ if(island){
+  updateOrder(s,dayUTC());
+  const available=readyPerks(s);
+  $('upgrade').hidden=!available;
+  $('upgrade').querySelector('span').textContent='Upgrade +'+available;
+  const order=orderFor(s.orderDay);
+  $('tasting').innerHTML=order.map(i=>'<i style="background:'+FLAVORS[i][1]+'">'+(s.orderFound.includes(i)?'✓':'')+'</i>').join('')+'<span>'+(s.orderFound.length===3?'Served':'Order '+s.orderFound.length+'/3')+'</span>';
+ }
  const goals={
+  island:[s.harvest>=ORBIT?'Ready for Earth':s.mass===0?'Hold the boat to take a bite':s.mass<3?'Try the berries or the dock':s.burst?'Jumbo bites · '+s.burst+' left':(s.weight/1000).toFixed(1)+' kg · Earth at 8,500 pts',s.harvest,ORBIT],
   snack:['Bite the golden cap',s.mass,8],
   posts:['Eat both striped supports',count,2],
   fork:['Walk the ramp or eat it?',2,2],
@@ -134,7 +184,7 @@ function syncHud(){
  $('game-mode').textContent=daily?(s.assist?'Practice':'Daily'):s.mode==='relay'?'P'+(helm(s)+1)+' / '+s.crew:rush?Math.ceil(s.remaining/1000)+'s':size(s).toLocaleString('en-US')+'×';
  $('points').textContent=daily?(MAX_BITES-s.bites)+' left':s.points.toLocaleString('en-US')+' pts';
  const bar=game.querySelector('progress');bar.max=max;bar.value=now;
- $('goal').textContent=(phase==='snack'&&s.mass?'Eat the pier treats':goal)+(['space','tower'].includes(phase)?' · '+now+'%':max>1&&phase!=='fork'?' · '+now+'/'+max:'');
+ $('goal').textContent=(phase==='snack'&&s.mass?'Eat the pier treats':goal)+(['space','tower'].includes(phase)?' · '+now+'%':max>1&&phase!=='fork'&&phase!=='island'?' · '+now+'/'+max:'');
  $('undo').disabled=!recent.length;$('undo').hidden=rush;
  $('utensil').hidden=!canSlice(s);
  $('utensil').querySelector('span').textContent=s.tool==='ribbon'?'Scoop':'Slice';
@@ -150,6 +200,10 @@ function syncHud(){
  $('bite').querySelector('span').textContent=phase==='gate'&&daily?'Bite ×2':$('bite').querySelector('span').textContent;
 }
 function persist(){
+ if(s.mode==='roam'&&!s.ended){
+  if(s.phase==='island')s.position=view.cameraPos();
+  feast=structuredClone(s);store(feastKey,feast);
+ }
  if(s.mode==='voyage'&&!s.ended){
   if(save)store(saveKey+'.bak',save);
   save=structuredClone(s);store(saveKey,save);
@@ -160,12 +214,14 @@ function persist(){
 function launch(mode,day=dayUTC(),resume=false,crew=2){
  if(!view){notice('Preparing the harbor…',0);ready().then(ok=>{if(ok)launch(mode,day,resume,crew)});return}
  unlock();release();closeDialog();notice('');souvenir=null;
- s=resume&&save?structuredClone(save):fresh(mode,day,crew);
+ const saved=mode==='roam'?feast:save;
+ s=resume&&saved?structuredClone(saved):fresh(mode,day,crew);
  active=true;recent=[];lastFrame=performance.now();lastAction=lastFrame;
  $('bonus').textContent='';
  $('deck').hidden=true;$('hud').hidden=false;$('pause').hidden=false;$('book').hidden=true;
  game.classList.add('playing');overlay();
  view.sync(s,false,'reset');syncHud();screen.focus({preventScroll:true});
+ if(mode==='roam'&&!resume)notice(narrow.matches?'Drag to look · Left pad to move':'WASD to move · Drag to look · Hold to eat',3000);
  if(mode==='daily')notice(chart(day)[0]+' · '+dateLabel(day)+' · Par '+par(day),2000);
  if(mode==='relay')notice('Player 1 · Carve the pier');
  if(mode==='rush')notice('90 seconds · Reach the core!');
@@ -176,7 +232,7 @@ $('pause').onclick=()=>pause();
 $('center').onclick=()=>view?.resetView();
 $('book').onclick=()=>book(false);
 $('undo').onclick=()=>{
- if(!recent.length||s.mode==='rush')return;
+ if(!recent.length||s.mode==='rush'||view.busy())return;
  s=recent.pop();
  if(s.mode==='daily'){s.assist=true;notice('Undo used · Practice round')}
  release();view.sync(s,false,'undo');syncHud();persist();
@@ -186,13 +242,16 @@ function apply(args){
  if(!act(s,...args))return;
  recent.push(old);if(recent.length>30)recent.shift();
  if(s.phase!==old.phase){
-  clearHold();
+  const consumed=buttonHold;
+  clearHold();buttonHold=consumed;
   if(old.phase==='fork')screen.focus({preventScroll:true});
  }
- sfx(args[0]);
+ if(['light','heart','orbit','cross'].includes(args[0]))sfx(args[0]);
  const gained=s.points-old.points;
  lastAction=performance.now();
- const result=$('bonus');result.textContent=toolBonus(old,args[3])?'Both tools! +'+gained:s.sets>old.sets?'Full set! +700':s.perfect>old.perfect?'Perfect! +155':s.flavors.length>old.flavors.length?FLAVORS[s.flavors.at(-1)][0]+'!':gained?'+'+gained:'';
+ const result=$('bonus');
+ const weight=args[0]==='graze'?s.weight-old.weight:0;
+ result.textContent=weight?(args[6]?'Afloat! 1.5×  +'+gained:s.sets>old.sets?'Flavor trio!':(weight>999?(weight/1000).toFixed(1)+' kg':weight+' g')+'  +'+gained):toolBonus(old,args[3])?'Both tools! +'+gained:s.sets>old.sets?'Full set! +700':s.perfect>old.perfect?'Perfect! +155':s.flavors.length>old.flavors.length?FLAVORS[s.flavors.at(-1)][0]+'!':gained?'+'+gained:'';
  if(flash)flash.cancel();
  flash=result.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -38px'}],{duration:680,fill:'forwards'});
  // Capture the visible planet before the final chunk disappears.
@@ -200,6 +259,18 @@ function apply(args){
  view.sync(s,false);syncHud();
  if(s.ended){finish();return}
  persist();
+ if(s.phase==='island'){
+  const breakaway=args[5]>.05&&args[5]>.19*args[4];
+  if(s.daysServed.length>old.daysServed.length)notice('Order served! One bonus upgrade.',2200);
+  else if(old.harvest<ORBIT&&s.harvest>=ORBIT)notice('Orbit unlocked! Keep eating or visit Earth.',3000);
+  else if(args[7])notice('Splash! Floating treats score 50% more.',2400);
+  else if(breakaway)notice('Base cut! Extra '+(args[5]*1000<1000?Math.round(args[5]*1000)+' g':args[5].toFixed(1)+' kg')+' broke loose.',1600);
+  else if(s.sets>old.sets)notice('Three flavors! Four jumbo bites.',1900);
+  else if(readyPerks(s)>readyPerks(old))notice('Choose an upgrade · U',1800);
+  else if(s.mass===3&&old.mass===2)notice('Ribbon blade unlocked · Slice or Q',2200);
+  else if(s.flavors.length>old.flavors.length)notice(FLAVORS[s.flavors.at(-1)][0]+'! Mix three flavors.',1500);
+  return;
+ }
  if(s.mode==='relay'&&crewLeg(old.phase)!==crewLeg(s.phase)){nextPlayer();return}
  if(s.mass===3&&old.mass===2)notice('Ribbon blade unlocked! Tap Slice or press Q.',2400);
  if(s.phase===old.phase)return;
@@ -210,49 +281,99 @@ function apply(args){
  else if(s.phase==='space')notice('Drag to spin. Use both tools for +250!',2700);
  else if(s.phase==='gate')notice(s.route==='high'?'Up the ramp · High window':'Bridge eaten · Sea entrance');
 }
-function bite(x=.5,y=.5,assist=false){
+function orderMenu(){
+ if(!active||panel||s.phase!=='island')return;
+ updateOrder(s,dayUTC());
+ const clues=['Lemon cottage beyond the tug','Blue berry on the right','Red tugboat hull','Striped wafer dock','Mint cupcake on the left','Tall chocolate cake on the right','Peach cupcakes by the dock','Green fir trees','Tall striped cake behind town'];
+ const dishes=orderFor(s.orderDay).map(i=>'<div class="order-row"><i style="background:'+FLAVORS[i][1]+'"></i><span><b>'+FLAVORS[i][0]+'</b><br>'+clues[i]+'</span>'+(s.orderFound.includes(i)?'<b>✓</b>':'')+'</div>').join('');
+ dialog('order','Free Feast · '+dateLabel(s.orderDay)+' UTC','Today’s order',dishes+
+  '<p>Find all three for an extra upgrade. A new order arrives at midnight UTC.</p>Any three different flavors give four jumbo bites. Current mix · '+s.tastes.length+'/3',[
+  ['Back to the bay','play',closeDialog,'wide primary']
+ ]);
+}
+$('tasting').onclick=orderMenu;
+function upgrades(){
+ if(!active||panel||s.phase!=='island'||!readyPerks(s))return;
+ const choice=(name,id,icon)=>[name+' · Lv '+boost(s,id),icon,()=>{
+  if(learn(s,id)){
+   recent=[];
+   persist();syncHud();closeDialog();notice(name+'!',1100);
+  }
+ },'wide'+(id==='power'?' primary':'')];
+ dialog('upgrades','Free Feast · '+readyPerks(s)+' available','Pick a perk',
+  'Stack perks for this run. Mix three flavors for jumbo bites.<br>'+s.harvest.toLocaleString('en-US')+' pts · '+(s.weight/1000).toFixed(1)+' kg',[
+   choice('Bigger bites +14%','power','eat'),choice('Faster bites +18%','swift','bolt'),choice('Longer reach +27%','reach','aim')
+ ]);
+}
+$('upgrade').onclick=upgrades;
+$('orbit').onclick=()=>{if(!view.busy()&&!panel)apply(['orbit']);else queued='orbit'};
+function bite(x=.5,y=.5,assist=false,held=false){
  if(!active||panel||s.ended||s.phase==='fork')return;
- const pick=view.select(x,y,assist);
+ if(view.busy()){
+  if(!held&&s.mode!=='daily')queued={x,y,assist};
+  return;
+ }
+ if(view.walking()&&held)return;
+ const pick=view.select(x,y,assist,held);
+ if(pick?.approach){
+  arrive=true;notice('Moving closer…',670);
+  return;
+ }
  if(pick){
   if(s.phase==='heart'&&!souvenir)captureScene();
-  const args=view.cut(pick);if(args)apply(args);
- }else if(!assist&&!pointer?.repeated){
+  if(s.phase==='island'){s.position=view.cameraPos();updateOrder(s,dayUTC())}
+  view.take(pick,apply,sfx,held||s.mode==='rush');
+ }else if(held&&s.phase==='island'){
+  if(performance.now()-lastAction>1200){
+   notice('Nothing left here. Drag to aim at a fresh edge.',1500);
+   lastAction=performance.now();
+  }
+ }else if(!held){
   view.steer(x,y);
-  if(performance.now()-lastAction>1900)notice('Aim at the ring or press Bite.',1200);
+  if(s.phase==='island')notice('Look down or move closer to a treat.',1200);
+  else if(!assist&&performance.now()-lastAction>1900)notice('Aim at the ring or press Bite.',1200);
  }
 }
-$('cross').onclick=()=>apply(['cross']);
-$('gulp').onclick=()=>apply(['gulp',null,5]);
+$('cross').onclick=()=>{if(!view.busy())apply(['cross'])};
+$('gulp').onclick=()=>{if(!view.busy())view.take('gulp',apply,sfx)};
 function startHold(repeat){
  if(s.mode==='daily')return;
  holdTimer=setTimeout(function go(){
   if(panel||!active||!repeat())return;
-  holdTimer=setTimeout(go,268);
- },360);
+  holdTimer=setTimeout(go,80);
+ },240);
 }
 $('bite').onpointerdown=e=>{
  if(e.button!==0)return;
  buttonHold=false;
  $('bite').setPointerCapture(e.pointerId);
- startHold(()=>{if(!active||panel)return false;const before=s.phase;bite(.5,.5,true);buttonHold=true;return active&&before===s.phase&&!panel});
+ startHold(()=>{if(!active||panel||s.phase==='fork')return false;bite(.5,.5,true,true);buttonHold=true;return true});
 };
-$('bite').onpointerup=()=>clearTimeout(holdTimer);
+$('bite').onpointerup=()=>{
+ clearTimeout(holdTimer);
+ if(buttonHold)setTimeout(()=>{buttonHold=false},120);
+};
 $('bite').onpointercancel=clearHold;
 $('bite').onclick=()=>{if(!buttonHold)bite(.5,.5,true);buttonHold=false};
 screen.onpointerdown=e=>{
- if(!active||panel||e.button!==0||!e.isPrimary)return;
+ if(!active||panel||e.button!==0||pointer)return;
  screen.setPointerCapture(e.pointerId);
  const r=screen.getBoundingClientRect();
  pointer={id:e.pointerId,ox:e.clientX,oy:e.clientY,px:e.clientX,py:e.clientY,x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
  startHold(()=>{
   if(!pointer||pointer.drag)return false;
-  pointer.repeated=true;bite(pointer.x,pointer.y);return !!pointer;
+  pointer.repeated=true;bite(pointer.x,pointer.y,false,true);return !!pointer;
  });
 };
 screen.onpointermove=e=>{
  const p=pointer;if(!p||e.pointerId!==p.id)return;
- if(Math.hypot(e.clientX-p.ox,e.clientY-p.oy)>8){p.drag=true;clearTimeout(holdTimer)}
- if(p.drag)view.rotate((e.clientX-p.px)/screen.clientWidth,(e.clientY-p.py)/screen.clientHeight);
+ if(p.repeated){
+  const rect=screen.getBoundingClientRect();
+  p.x=(e.clientX-rect.left)/rect.width;p.y=(e.clientY-rect.top)/rect.height;
+ }else{
+  if(Math.hypot(e.clientX-p.ox,e.clientY-p.oy)>8){p.drag=true;clearTimeout(holdTimer)}
+  if(p.drag){arrive=false;view.rotate((e.clientX-p.px)/screen.clientWidth,(e.clientY-p.py)/screen.clientHeight)}
+ }
  p.px=e.clientX;p.py=e.clientY;
 };
 screen.onpointerup=e=>{
@@ -260,6 +381,22 @@ screen.onpointerup=e=>{
  const p=pointer;clearHold();if(!p.drag&&!p.repeated)bite(p.x,p.y);
 };
 screen.onpointercancel=clearHold;
+const stick=$('stick');
+function drive(e){
+ if(e.pointerId!==stickPointer)return;
+ const r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dz=e.clientY-r.top-r.height/2;
+ const amount=Math.max(r.width*.32,Math.hypot(dx,dz));
+ stick.firstElementChild.style.transform='translate('+dx/amount*r.width*.28+'px,'+dz/amount*r.height*.28+'px)';
+ view.move(dx/amount,dz/amount);
+}
+stick.onpointerdown=e=>{
+ if(!active||panel||s.phase!=='island')return;
+ arrive=false;stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);drive(e);
+};
+stick.onpointermove=drive;
+stick.onpointerup=stick.onlostpointercapture=stick.onpointercancel=e=>{
+ if(e.pointerId===stickPointer){stickPointer=null;stick.firstElementChild.style.transform='';view.move(0,0)}
+};
 function walking(){
  const has=(a,b)=>Number(pressed.has(a)||pressed.has(b));
  view?.move(has('d','arrowright')-has('a','arrowleft'),has('s','arrowdown')-has('w','arrowup'));
@@ -281,13 +418,15 @@ document.addEventListener('keydown',e=>{
  const key=e.key.toLowerCase();
  if(key===' '&&e.target.tagName==='BUTTON')return;
  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){
-  e.preventDefault();pressed.add(key);walking();
+  e.preventDefault();arrive=false;pressed.add(key);walking();
  }else if(key===' '){
-  e.preventDefault();if(!e.repeat||s.mode!=='daily')bite(.5,.5,true);
+  e.preventDefault();if(!e.repeat||s.mode!=='daily')bite(.5,.5,true,e.repeat);
  }else if(!e.repeat){
   if(s.phase==='gate'&&key==='x'){
    const pt=view.focus();if(pt)bite(pt.x,pt.y,false);
   }
+  if(key==='u')upgrades();
+  if(key==='o')orderMenu();
   if(key==='q'&&canSlice(s))$('utensil').click();
   if(key==='z'){$('undo').click();screen.focus({preventScroll:true})}
   if(key==='r')view.resetView();
@@ -330,14 +469,14 @@ function dialog(type,small,title,summary,buttons){
  $('panel').scrollTop=0;$('options').firstElementChild?.focus({preventScroll:true});
 }
 function pause(){
- const top=s.mode==='relay'?'Harbor Relay':s.mode==='rush'?'90s Rush':s.mode==='daily'?chart(s.day)[0]:'Voyage';
- const summary=s.bites+' bites · '+s.points+' points<br>'+(s.mode==='daily'?(s.assist?'Practice':'Daily')+' · '+(12-s.bites)+' bites left':s.mode==='relay'?'Local relay · Player '+(helm(s)+1):s.mode==='voyage'?(persistent?'Progress saved on this device':'Progress for this session only'):'The clock is paused.');
+ const top=s.mode==='roam'?'Free Feast':s.mode==='relay'?'Harbor Relay':s.mode==='rush'?'90s Rush':s.mode==='daily'?chart(s.day)[0]:'Voyage';
+ const summary=s.bites+' bites · '+s.points+' points<br>'+(s.mode==='daily'?(s.assist?'Practice':'Daily')+' · '+(12-s.bites)+' bites left':s.mode==='relay'?'Local relay · Player '+(helm(s)+1):['roam','voyage'].includes(s.mode)?(persistent?'Progress saved on this device':'Progress for this session only'):'The clock is paused.');
  dialog('pause',top,'Take a breather',summary,[
   ['Resume','play',closeDialog,'primary wide'],['Flavors','book',()=>book(true)],
   [log.low?'Quality':'Lite mode','aim',()=>{log.low=!log.low;store(recordKey,log);view.quality(log.low);pause()}],
   ['Restart','undo',()=>dialog('confirm',top,'Start over?','Your progress in this run will be replaced.',[
-   ['Go back','left',pause],['Restart','undo',()=>{if(s.mode==='voyage'){save=false;store(saveKey,false);store(saveKey+'.bak',false)}launch(s.mode,s.day,false,s.crew)},'primary']
-  ])],['Main menu','left',menu]
+   ['Go back','left',pause],['Restart','undo',()=>{if(s.mode==='roam'){feast=null;store(feastKey,false)}if(s.mode==='voyage'){save=false;store(saveKey,false);store(saveKey+'.bak',false)}launch(s.mode,s.day,false,s.crew)},'primary']
+  ])],['Main menu','left',menu],['Save view','file',saveView]
  ]);
 }
 function book(inGame){
@@ -411,7 +550,7 @@ function dailyMenu(start){
  };page();
 }
 function finish(){
- release();logScore(log,s);store(recordKey,log);
+ release();if(s.mode==='roam'){feast=null;store(feastKey,false)}logScore(log,s);store(recordKey,log);
  const daily=s.mode==='daily',won=s.ended==='won';
  if(s.mode==='voyage'){store(saveKey,false);store(saveKey+'.bak',false);save=false}
  const stats=daily?s.bites+' bites · Par '+par(s.day)+(s.assist?' · Practice':' · Best '+(log.daily[s.day]?.best??'—')):
@@ -423,7 +562,7 @@ function finish(){
   s.bites===par(s.day)&&won?'Perfect route!':'Aim for each star to save a bite.';
  const reason=daily?route+' · '+s.perfect+(s.perfect===1?' star hit':' stars hit')+'<br>'+tip+(s.assist?'':shellProgress(dayUTC())):
   (s.route?route+' · '+s.sets+' full set'+(s.sets===1?'':'s')+'<br>':'')+
-  (s.mode==='relay'?s.turns.map((n,i)=>'P'+(i+1)+' · '+n).join(' / '):s.mode==='rush'?'Rush best · '+log.rush+' points':log.voyages+' complete voyage'+(log.voyages===1?'':'s'));
+  (s.mode==='roam'?(s.weight/1000).toFixed(1)+' kg · '+s.sets+' flavor trios':s.mode==='relay'?s.turns.map((n,i)=>'P'+(i+1)+' · '+n).join(' / '):s.mode==='rush'?'Rush best · '+log.rush+' points':log.voyages+' complete voyage'+(log.voyages===1?'':'s'));
  const replay=()=>launch(s.mode,s.day,false,s.crew);
  const opts=[['Play again','undo',replay,'primary wide'],['Main menu','left',menu],
   daily?['Challenge','share',()=>share(s.day,won&&!s.assist?s.bites:0)]:['Save card','share',postcard]];
@@ -441,6 +580,20 @@ async function share(day,score){
  }catch(e){if(e.name!=='AbortError')window.prompt('Copy this link',link.href)}
 }
 $('link').onclick=()=>share();
+// Read the live 3D canvas in the same frame, before WebGL clears the buffer.
+function saveView(){
+ const shot=document.createElement('canvas');
+ shot.width=screen.width;shot.height=screen.height;
+ const ctx=shot.getContext('2d');
+ view.render(0);ctx.drawImage(screen,0,0);
+ const font=Math.max(10,Math.round(Math.min(shot.width,shot.height)*.031));
+ ctx.font='bold '+font+'px system-ui';
+ const tag='Crumb Coast  ·  everylastgraingame.online';
+ ctx.fillStyle='#16324ade';ctx.fillRect(0,shot.height-font*2.1,ctx.measureText(tag).width+font*2,font*2.1);
+ ctx.fillStyle='#fff5da';ctx.fillText(tag,font,shot.height-.7*font,shot.width-font*2);
+ const link=document.createElement('a');link.download='crumb-coast-view.png';link.href=shot.toDataURL('image/png');link.click();
+ notice('Picture ready',1100);
+}
 function captureScene(){
  const c=document.createElement('canvas');c.width=1200;c.height=539;
  const ctx=c.getContext('2d');
@@ -483,6 +636,16 @@ function frame(now){
   if(!s.remaining){s.ended='timeout';finish();return}
  }
  view.draw(dt/1000);
+ if(!active||panel)return;
+ if(changeTool&&!view.busy()){
+  changeTool=false;
+  if(canSlice(s))$('utensil').click();
+ }
+ if(arrive&&!view.walking()&&!view.busy()){arrive=false;bite(.5,.5,false,true)}
+ if(!view.busy()&&queued){
+  const q=queued;queued=null;
+  if(q==='orbit')$('orbit').click();else bite(q.x,q.y,q.assist);
+ }
  if(active&&s.phase!=='fork'){
   const marker=$('marker'),pt=view.focus();
   marker.classList.toggle('precise',s.phase==='gate');

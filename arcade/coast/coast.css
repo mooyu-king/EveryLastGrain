@@ -284,3 +284,92 @@ progress::-webkit-progress-value{background:linear-gradient(90deg,#ffac3d,#ffda5
 .cc-article nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding-bottom:22px}
 .cc-article nav a{display:flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px;font-weight:650;color:#ffd797;font-size:15px}
 #play[data-ready=true].playing #ocean{touch-action:none}
+/* The primary button stays in the same spot when resuming a saved Free Feast. */
+#play #launch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#play #launch :is(#relay,#rush){position:static;width:100%}
+#play #launch #start{grid-column:1/-1}
+.coast button,#ocean{touch-action:none;-webkit-touch-callout:none}
+#play #bonus{top:23%;pointer-events:none;font-size:clamp(18px,2.25cqw,30px)}
+#play #bonus:empty{display:none}
+#marker.aim{width:23px;height:23px;background:#fff1;animation:none;box-shadow:0 1px 4px #17232899;pointer-events:none}
+#tasting{position:absolute;left:17px;top:90px;display:flex;align-items:center;justify-content:center;gap:6px;color:#fff4cd;font-weight:800;font-size:13px;background:#143649eb;border:1px solid #fff7d856;border-radius:19px;padding:5px 10px;line-height:1.5}
+#tasting i{width:13px;height:13px;border:2px solid #fff9ddab;border-radius:50%}
+#upgrade,#orbit{position:absolute;right:17px;top:87px;font-size:15px}
+#orbit{top:145px}
+#stick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));border-radius:50%;width:104px;height:104px;border:2px solid #fffae6aa;background:radial-gradient(circle,#0c394452,#12374777);box-shadow:0 3px 9px #42281920,inset 0 0 0 5px #ffffee25;touch-action:none;transition:none}
+#stick i{width:45px;height:45px;border:2px solid #fff7da;border-radius:50%;background:#fffae6c9;box-shadow:0 2px 5px #15334244;pointer-events:none}
+#play #stick:is(:hover,:active){transform:none}
+#play #hud:has(#island-hud:not([hidden])) .corner{bottom:max(137px,calc(env(safe-area-inset-bottom) + 120px))}
+#play #notice{bottom:14%;font-size:clamp(13px,1.3cqw,17px)}
+#play #notice:empty{display:none}
+@media(max-width:580px){
+ .coast:not(.expanded,.mobileplay,:fullscreen){min-height:265px}
+}
+@container water (max-width:850px){
+ #play .deck{left:3.8%;width:53%;gap:2.8cqw}
+ #play #launch{width:100%;gap:8px}
+ #play .wordmark{font-size:10cqw}
+ #tasting{left:10px;top:72px}
+ #upgrade,#orbit{top:66px;right:10px;font-size:13px;padding:6px 10px;min-height:44px;border-radius:15px}
+ #orbit{top:122px}
+ #stick{left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));width:85px;height:85px}
+ #play #hud:has(#island-hud:not([hidden])) .corner{bottom:max(111px,calc(env(safe-area-inset-bottom) + 100px))}
+ #play #notice{bottom:19%;max-width:62%;padding:7px 12px}
+}
+@container water (max-width:605px){
+ #play .deck{left:4.8%;width:90.4%;gap:12px}
+ #play .wordmark{align-self:flex-start;margin-left:4%;font-size:10.6cqw}
+ #play #launch{gap:8px 9px}
+ #play #launch #start{font-size:18px}
+ #play .deck:has(#invite-note:not([hidden])){top:50%}
+ #play .deck:has(#invite-note:not([hidden])) .wordmark{display:none}
+ #play #invite-note{align-self:flex-start;margin-left:3%;font-size:13px;padding:6px 8px}
+ #play #hud:has(#island-hud:not([hidden])) #goal{top:max(123px,calc(env(safe-area-inset-top) + 112px));font-size:13px;padding:7px 11px}
+ #play #hud:has(#orbit:not([hidden])) #goal{display:none}
+ #play #bonus{top:30%;max-width:85%}
+ #play #notice{bottom:23%;max-width:84%}
+}
+@media (orientation:portrait) and (max-width:640px){
+ .coast:not(.expanded,.mobileplay,:fullscreen){min-height:clamp(324px,50svh,480px)}
+ #play .deck{top:50%;height:calc(100% - 44px);justify-content:space-between}
+ #play #launch #start{height:52px;font-size:20px}
+ #play #invite-note{margin-top:auto}
+ #play .deck:has(#invite-note:not([hidden])) .wordmark{display:grid}
+}
+@media (orientation:landscape){
+ @container water (min-width:460px) and (max-width:605px){
+  #play .deck{width:54%;left:4%;gap:14px}
+  #play .wordmark{align-self:center;margin-left:0;font-size:9.2cqw}
+  #play #launch button{font-size:13px;gap:4px;padding-inline:4px}
+  #play #launch #start{font-size:18px}
+ }
+}
+@container water (max-width:345px){
+ #play .wordmark{margin-left:2%;font-size:9.7cqw}
+ #tasting{font-size:12px;padding:5px 8px}
+}
+@media (orientation:landscape) and (max-height:450px){
+ #play #notice{bottom:18%;max-width:48%;padding:5px 9px}
+ #play #hud:has(#island-hud:not([hidden])) #goal{top:12px;font-size:12px;max-width:40%;padding:6px 9px}
+ #play .deck{gap:6px}
+ #play .wordmark{font-size:min(9.8cqw,13vh)}
+ #play #launch{gap:6px}
+ #stick{width:78px;height:78px}
+ #play #hud:has(#island-hud:not([hidden])) .corner{bottom:98px}
+ #play #bonus{top:25%}
+}
+.coast #tasting{pointer-events:auto;min-height:44px;padding:5px 10px;border-radius:15px}
+#tasting i,.order-row i{box-shadow:inset 0 -2px 2px #44261532;flex:none;width:17px;height:17px;font:900 13px/13px system-ui;color:#192f49;text-shadow:0 1px white}
+#tasting i+i{margin-left:-3px}
+.order-row{display:flex;align-items:center;gap:14px;text-align:left;margin:13px 0;font-size:14px}
+.order-row i{width:28px;height:28px;border-radius:50%}
+.order-row span{flex:1}
+@container water (max-width:605px){
+ #play #tasting{font-size:12px;gap:5px;padding-inline:8px;top:68px}
+ #play #tasting i{width:14px;height:14px;line-height:10px}
+ #play .score{max-width:calc(100% - 170px)}
+}
+@media(max-height:380px) and (orientation:landscape){
+ #play #tasting{top:62px}
+ #play #hud:has(#island-hud:not([hidden])) .corner{bottom:90px}
+}

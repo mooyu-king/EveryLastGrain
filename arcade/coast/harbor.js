@@ -1,4 +1,7 @@
 import * as T from './three.module.min.js';
+import {buffet} from './dishes.js';
+import {feeding} from './feeding.js';
+import {appetite} from './roam.js';
 import {pastry} from './cake.js';
 import {star,canSlice} from './rules.js';
 const PI=Math.PI, TAU=PI*2, V=T.Vector3, clamp=T.MathUtils.clamp;
@@ -215,6 +218,8 @@ export function createHarbor(canvas){
  sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:.5,far:65});
  sun.shadow.normalBias=.022;sun.shadow.bias=-.00035;scene.add(sun);
  const root=group(scene),env=environment(root),port=group(root);
+ const garden=group(root);
+ let food=null,walkTo=null;
  const staticLand=group(port);
  for(const [y,t,b,h,color] of [
   [-.42,8.17,7.8,.42,'#a55b34'],[-.18,8.18,8.2,.16,cream],[-.08,8.17,8.17,.12,'#db5363'],
@@ -403,6 +408,17 @@ export function createHarbor(canvas){
  for(const hand of grip.children.slice(-3))blade.add(hand.clone());
  for(const head of [grip,blade]){bake(head);head.children[0].castShadow=false}
  scene.add(cam);
+ const meal=feeding(cam,tool,{group,ball,pipe,bake});
+ const cameraPos=()=>[pan.x,pan.z,yaw,pitch];
+ const freeze=()=>meal.busy();
+ const collision=new T.Raycaster();
+ let lastHeight=0;
+ let aimAt=null;
+ function resetRoam(saved){
+  const [x,z,a,b]=saved||[0,10.08,0,.125+(appetite(state).scale-1)*.139];
+  pan.set(x,0,z);yaw=a;pitch=b;walkTo=null;aimAt=null;
+ }
+
  const shards=[];
  for(let i=0;i<22;i++){
   const c=new T.Mesh(unit,new T.MeshLambertMaterial({color:['#ffca77','#ffeba6','#e84a43',cream][i%4]}));
@@ -411,10 +427,10 @@ export function createHarbor(canvas){
  let spray=null;
  const raycaster=new T.Raycaster(),look=new V(),desired=new V(),actual=new V(),aim=new V(),pan=new V();
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- let state,cover=true,inSpace=false,prevPose='',yaw=0,pitch=0,swing=0,fall=0,bob=0,elapsed=0,zoom=1,dirty=true;
+ let state,cover=true,inSpace=false,prevPose='',yaw=0,pitch=0,fall=0,elapsed=0,zoom=1,dirty=true;
  let low=false,moveX=0,moveZ=0,debt=0;
- const move=(x,z)=>{moveX=x;moveZ=z};
- const resetView=()=>{yaw=0;pitch=0;pan.setScalar(0);zoom=1;move(0,0);dirty=true};
+ const move=(x,z)=>{moveX=x;moveZ=z;if(x||z){walkTo=null;aimAt=null}};
+ const resetView=()=>{yaw=0;pitch=0;pan.setScalar(0);zoom=1;move(0,0);if(state?.phase==='island')resetRoam();dirty=true};
  function frame(){
   const wide=cam.aspect>=1,ratio=cam.aspect;
   const pose=(px,py,pz,tx,ty,tz,f)=>{
@@ -424,6 +440,11 @@ export function createHarbor(canvas){
    if(ratio<1)pose(7,7.9,22,-.45,3.2,0,48);
    else pose(10.1,8.2,19.8,-5.9,3.47,-.75,40);
   }else switch(state.phase){
+   case 'island':{
+    const growth=appetite(state).scale-1;
+    const height=2.49+growth*1.47;
+    pose(0,height,0,0,height,-1,wide?61:77);break;
+   }
    case 'snack': pose(.35,2.73+.11*state.mass,11.48+.08*state.mass,0,1.59,8.05,wide?53:69);break;
    case 'posts': pose(.04,2.42,wide?8.55:9.67,0,1.59,4.86,wide?56:Math.max(76,Math.atan(.415/ratio)*360/PI));break;
    case 'tower':pose(3.2,6.75,wide?8.75:10,0,4.8,-3.63,wide?52:64);break;
@@ -449,6 +470,7 @@ export function createHarbor(canvas){
  }
  function sync(s,menu,reason=''){
   const pose=menu?'cover':s.phase;
+  if(reason==='reset'||reason==='undo'||menu){meal.cancel();walkTo=null;aimAt=null}
   const immediate=!state||cover!==menu||reason==='reset'||(inSpace!==['space','heart'].includes(s.phase));
   state=s;cover=menu;inSpace=!cover&&['space','heart'].includes(state.phase);
   const dusk=!cover&&(s.mode==='rush'||(s.mode==='daily'&&s.day%2===0));
@@ -456,17 +478,31 @@ export function createHarbor(canvas){
   mist.color.set(dusk?'#f3b1a2':'#a3e7f4');
   sun.color.set(dusk&&!inSpace?'#ffcf99':'#fff4dd');
   scene.fog=inSpace?null:mist;scene.background=inSpace?night:null;cosmos.visible=inSpace;root.visible=!inSpace;
+  const roaming=s.phase==='island'&&!menu;
+  garden.visible=roaming;port.visible=!roaming;
+  if(roaming){
+   if(!food)food=buffet(garden);
+   if(immediate||pose!==prevPose||reason==='undo')food.restore(s.hits);
+  }
   if(s.phase==='tower'&&(prevPose!=='tower'||immediate||reason==='undo'))towerCake.sync(s.hits);
   if(pose!==prevPose||immediate){resetView();prevPose=pose}
+  if(roaming){
+   const height=appetite(s).scale;
+   if(immediate||reason==='undo')resetRoam(s.position);
+   else pitch=clamp(pitch+.139*(height-lastHeight),-.94,1.54);
+   lastHeight=height;
+  }
   tower.visible=s.phase!=='tower';towerCake.mesh.visible=roof.visible=s.phase==='tower';
   if(immediate||reason==='undo'){
-   for(const b of bites.values())b.sync(menu?[]:s.hits);
+   if(!roaming)for(const b of bites.values())b.sync(menu?[]:s.hits);
    if(inSpace)globe.sync(s.hits);
    fall=s.posts===3&&!menu?1:0;spray=null;
    for(const c of shards)c.visible=false;
-   swing=0;outer.rotation.set(0,0,0);
+   outer.rotation.set(0,0,0);
   }
   bridge.visible=menu||s.route!=='low';
+  for(const o of [...postTargets,bridge.children[0],crown.children[0],heart.children[0],...slices.map(g=>g.children[0])])o.visible=true;
+  for(const g of props.values())g.children[0].visible=true;
   ramp.visible=menu||s.route!=='low';
   for(const p of postTargets)p.parent.visible=menu||!(p.userData.id&s.posts);
   for(const [id,g] of props)g.visible=menu||!s.eaten.includes(id);
@@ -484,7 +520,7 @@ export function createHarbor(canvas){
   globe.mesh.visible=inSpace&&s.phase==='space';heart.visible=s.phase==='heart'&&s.ended!=='won';
   blade.visible=canSlice(s)&&s.tool==='ribbon';
   grip.visible=!blade.visible;
-  tool.visible=!cover&&!inSpace&&s.phase!=='feast';
+  tool.visible=!cover&&s.phase!=='fork'&&!s.ended;
   frame();
   if(immediate||motion.matches){actual.copy(desired);aim.copy(look)}
   render(0);
@@ -507,7 +543,25 @@ export function createHarbor(canvas){
   env.ocean.material.uniforms.time.value=t;
   halo.rotation.y=t*.22;
   const coef=instant?1:1-Math.exp(-dt*6.3);
-  if(moveX||moveZ){
+  if(state.phase==='island'){
+   food.float(dt,t,instant);
+   const speed=Math.min(.47,dt*(3.85+appetite(state).scale*1.18));
+   const factor=speed/Math.max(1,Math.hypot(moveX,moveZ));
+   let dx=(moveX*Math.cos(yaw)-moveZ*Math.sin(yaw))*factor;
+   let dz=(moveZ*Math.cos(yaw)+moveX*Math.sin(yaw))*factor;
+   if(walkTo&&!freeze()){
+    dx=walkTo.x-pan.x;dz=walkTo.z-pan.z;
+    const l=Math.hypot(dx,dz);
+    if(l<.04)walkTo=null;
+    else{const f=Math.min(1,speed/l);dx*=f;dz*=f}
+   }
+   if(dx||dz){
+    collision.far=Math.hypot(dx,dz)+.32;
+    collision.set(new V(pan.x,actual.y,pan.z),new V(dx,0,dz).normalize());
+    if(collision.intersectObjects(targets(),false).length){walkTo=null}
+    else{pan.x=clamp(pan.x+dx,-12.15,12.15);pan.z=clamp(pan.z+dz,-12.15,12.15)}
+   }
+  }else if(moveX||moveZ){
    const max=state.phase==='feast'?7:inSpace?0:1.9,speed=dt*(max>2?6:2);
    pan.x=clamp(pan.x+(moveX*Math.cos(yaw)+moveZ*Math.sin(yaw))*speed,-max,max);
    pan.z=clamp(pan.z+(moveZ*Math.cos(yaw)-moveX*Math.sin(yaw))*speed,-max,max);
@@ -520,17 +574,17 @@ export function createHarbor(canvas){
    cam.position.copy(aim).add(delta).add(pan);cam.lookAt(aim.clone().add(pan));
   }else{
    cam.position.copy(actual).add(pan);cam.lookAt(aim.clone().add(pan));
-   if(!inSpace){cam.rotateY(-yaw);cam.rotateX(-pitch)}
+   if(!inSpace){
+    if(state.phase==='island'&&aimAt){
+     const d=aimAt.clone().sub(cam.position);
+     yaw=Math.atan2(d.x,-d.z);pitch=clamp(Math.atan2(-d.y,Math.hypot(d.x,d.z)),-.94,1.54);
+     if(!walkTo)aimAt=null;
+    }
+    cam.rotateY(-yaw);cam.rotateX(-pitch);
+   }
   }
   cam.updateMatrixWorld();
-  const unitSize=Math.tan(cam.fov*PI/360);
-  const us=unitSize*Math.min(1,cam.aspect*1.1);
-  tool.scale.setScalar(us*.72);
-  swing=Math.max(0,swing-dt*3.8);
-  const kick=instant?0:Math.sin(swing*PI);
-  bob=.022*Math.sin(t*2.01);
-  tool.position.set((.79-.24*kick)*unitSize*cam.aspect,(-.87+.26*kick+bob)*unitSize,-1);
-  tool.rotation.set(-.65-kick*.38,.09,.66+.37*kick);
+  meal.update(dt,t,instant);
   if(spray){
    const a=(elapsed-spray.t);
    for(let i=0;i<shards.length;i++){
@@ -547,7 +601,10 @@ export function createHarbor(canvas){
  }
 
  function rotate(dx,dy){
-  if(inSpace){
+  if(state.phase==='island'){
+   yaw=(yaw-dx*3.5) % TAU;pitch=clamp(pitch-dy*2.05,-.94,1.54);
+   walkTo=null;aimAt=null;
+  }else if(inSpace){
    outer.rotation.y+=dx*5;outer.rotation.x=clamp(outer.rotation.x+dy*4,-1.24,1.24);
   }else{
    const arc=['feast','fork','tower'].includes(state.phase)||cover;
@@ -558,6 +615,7 @@ export function createHarbor(canvas){
  const usable=o=>o.visible&&o.parent.visible;
  function targets(){
   switch(state.phase){
+   case 'island':return food.objects.filter(usable);
    case 'snack':return foodTargets.filter(usable);
    case 'posts':return postTargets.filter(usable);
    case 'gate':return [slices[state.left-1].children[0]];
@@ -578,13 +636,15 @@ export function createHarbor(canvas){
   return {x:(pt.x+1)*.5,y:(1-pt.y)*.5,depth:pt.z};
  }
  function focus(){
+  if(cover||meal.busy())return;
+  if(state.phase==='island')return {x:.5,y:.5,depth:0};
   if(state.phase==='gate')return pointer(starlet.children[0]);
   const list=targets();
   if(!list.length)return;
   list.sort((a,b)=>{const score=o=>{const p=pointer(o);return Math.hypot(p.x-.5,p.y-.5)+(p.depth>1?10:0)};return score(a)-score(b)});
   return pointer(list[0]);
  }
- function select(x,y,auto=false){
+ function select(x,y,auto=false,held=false){
   const list=targets();
   if(!list.length)return null;
   const ndc=new T.Vector2(x*2-1,1-y*2);
@@ -594,6 +654,29 @@ export function createHarbor(canvas){
    const pt=pointer(starlet.children[0]);
    if(!auto&&Math.hypot((pt.x-x)*canvas.clientWidth,(pt.y-y)*canvas.clientHeight)<Math.max(25,.066*canvas.clientHeight)){
     return {object:list[0],point:center(starlet.children[0]),precise:true}
+   }
+  }
+  if(state.phase==='island'){
+   const {reach}=appetite(state);
+   // A sustained scoop follows the rim of the current crater. It never
+   // drags the player through a hole to a building behind the target.
+   if((!pick||pick.distance>reach)&&(auto||held)){
+    pick=null;
+    for(let i=0;i<(auto?12:9);i++){
+     const a=i*2.4,len=.067+.021*i;
+     const aX=ndc.x+Math.cos(a)*len/Math.max(.72,cam.aspect),aY=ndc.y+Math.sin(a)*len;
+     if(Math.abs(aX)>.97||Math.abs(aY)>.96)continue;
+     raycaster.setFromCamera(new T.Vector2(aX,aY),cam);
+     const near=raycaster.intersectObjects(list,false)[0];
+     if(near&&near.distance<=reach){pick=near;break}
+    }
+   }
+   if(!pick)return null;
+   if(pick.distance>reach){
+    const v=pick.point.clone().sub(cam.position);v.y=0;
+    const length=v.length();v.normalize().multiplyScalar(Math.max(.3,length-reach*.55));
+    walkTo=pan.clone().add(v).clampScalar(-12,12);
+    aimAt=pick.point.clone();return {approach:true};
    }
   }
   if(!pick){
@@ -618,21 +701,49 @@ export function createHarbor(canvas){
  function cut(pick){
   const {object,point}=pick;
   const {action,id,flavor,item}=object.userData;
-  let hit;
+  let hit,piece,value;
   if(item){
    const p=object.worldToLocal(point.clone());
-   const r=inSpace?1.54+state.earth*.014:action==='tower'?1.18+state.tower*.009:.37+.034*Math.min(state.mass,8);
+   const r=action==='graze'?appetite(state).radius:inSpace?1.54+state.earth*.014:action==='tower'?1.18+state.tower*.009:.37+.034*Math.min(state.mass,8);
+   if(action==='graze'&&pick.face)p.addScaledVector(pick.face.normal,-.25*r);
    hit=[item.id,p.x,p.y,p.z,r];
    if(canSlice(state)&&state.tool==='ribbon')hit.push(1);
-   if(!item.carve(hit))return;
-   item.rebuild();
+   piece=item.lift(hit);
+   if(!piece)return null;
+   object.userData.dirty=true;
+   value=action==='graze'?piece.userData.volume:item.percent();
+   if(item===rose)icing.visible=false;
+  }else{
+   // Keep the original geometry for Undo. Carry an instance of exactly what
+   // left the scene, including the hull, windows and icing on whole props.
+   piece=new T.Mesh(object.geometry,object.material);
+   object.visible=false;
+   if(action==='crust')starlet.visible=false;
   }
-  swing=1;spray={p:point.clone(),scale:inSpace?2.4:state.phase==='feast'?2.1:1,t:elapsed};
-  return [action,pick.precise?star(state):id,flavor??item?.flavor,hit,item?.percent()];
+  if(!piece.geometry.boundingSphere)piece.geometry.computeBoundingSphere();
+  const origin=object.localToWorld(piece.geometry.boundingSphere.center.clone());
+  const rotation=object.getWorldQuaternion(new T.Quaternion());
+  const spread=action==='graze'?Math.min(5,appetite(state).scale):inSpace?2.4:state.phase==='feast'?2.1:1;
+  spray={p:point.clone(),scale:spread,t:elapsed};
+  const args=[action,pick.precise?star(state):id,flavor??item?.flavor,hit,value];
+  if(action==='graze')args.push(piece.userData.extra,!!object.userData.afloat,object.userData.kind==='block'?food.settle():0);
+  return {piece,origin,rotation,owned:!!item,args};
+ }
+ function take(pick,complete,sound,fast=false){
+  if(cover||meal.busy())return false;
+  if(pick==='gulp'){
+   const object=bridge.children[0];
+   object.userData={action:'gulp',flavor:5};tool.visible=true;
+   pick={object,point:center(object)};
+  }
+  const duration=fast?.69:1.04;
+  const pace=state.phase==='island'?appetite(state).pace:1;
+  return meal.start(pick,duration/pace,()=>cut(pick),complete,sound);
  }
  function quality(reduced){
   low=reduced;renderer.shadowMap.enabled=!low;mat.needsUpdate=true;
   for(const b of [...bites.values(),globe,towerCake])b.mesh.material.needsUpdate=true;
+  if(food)for(const mesh of food.objects)mesh.material.needsUpdate=true;
   resize();
  }
  function steer(x,y){
@@ -646,8 +757,8 @@ export function createHarbor(canvas){
  function draw(dt){
   debt+=dt;
   if(debt<((low||cover)?.032:.015))return;
-  render(Math.min(.1,debt));debt=0;
+  render(Math.min(.1,debt));debt=0;meal.settle();
  }
  resize();
- return {canvas,draw,sync,focus,resetView,move,rotate,select,cut,steer,resize,quality,render};
+ return {canvas,draw,sync,focus,resetView,move,rotate,select,take,steer,resize,quality,render,busy:freeze,cameraPos,walking:()=>!!walkTo};
 }

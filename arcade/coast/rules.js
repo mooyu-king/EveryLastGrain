@@ -1,7 +1,8 @@
+import {hunger,feed,ORBIT,appetite} from './roam.js';
 // All scoring and route changes are independent of render timing and device speed.
 export const MAX_BITES = 12;
 export const RUSH_MS = 90000;
-export const MOVES = ['eat','post','cross','gulp','crust','light','whole','tower','globe','heart'];
+export const MOVES = ['graze','orbit','eat','post','cross','gulp','crust','light','whole','tower','globe','heart'];
 export const FLAVORS = [
  ['Lemon sponge','#ffcc45'], ['Blueberry cream','#8385db'], ['Strawberry jam','#ec4969'],
  ['Salted caramel','#e99945'], ['Mint chip','#4ec9a7'], ['Cocoa swirl','#aa6948'],
@@ -30,7 +31,7 @@ export function crewLeg(phase){
  return ['feast','tower'].includes(phase)?2:3;
 }
 export const helm=s=>crewLeg(s.phase)%(s.crew||1);
-export const canSlice=s=>s.mass>=3&&['snack','tower','space'].includes(s.phase);
+export const canSlice=s=>s.mass>=3&&['snack','island','tower','space'].includes(s.phase);
 export function switchTool(s){
  if(!canSlice(s)||s.ended)return false;
  s.tool=s.tool==='ribbon'?'scoop':'ribbon';
@@ -47,7 +48,7 @@ export function invite(code,today=dayUTC()){
 }
 export function fresh(mode='voyage',day=dayUTC(),crew=2){
  if(mode==='relay'&&![2,3,4].includes(crew))throw RangeError('Crew size');
- return {version:2,day,mode,tool:'scoop',...(mode==='relay'?{crew,turns:Array(crew).fill(0)}:{}),phase:mode==='daily'?'posts':'snack',mass:0,points:0,bites:0,posts:0,route:null,
+ return {version:2,day,mode,tool:'scoop',...(mode==='relay'?{crew,turns:Array(crew).fill(0)}:{}),...(mode==='roam'?hunger():{}),phase:mode==='roam'?'island':mode==='daily'?'posts':'snack',mass:0,points:0,bites:0,posts:0,route:null,
   flight:[],sets:0,left:0,tower:0,perfect:0,hits:[],eaten:[],flavors:[],earth:0,remaining:RUSH_MS,ended:'',assist:false};
 }
 export function checkSave(s){
@@ -58,7 +59,7 @@ export function checkSave(s){
   &&Array.isArray(s.flight)&&s.flight.length<3&&s.flight.every(k=>['House','Tree','Boat'].includes(k))
   &&Array.isArray(s.eaten)&&s.eaten.every(x=>typeof x==='string')&&Array.isArray(s.flavors)&&s.flavors.every(i=>Number.isInteger(i)&&i>=0&&i<FLAVORS.length));
 }
-export const size = s => s.phase==='heart'?4800:s.phase==='space'?1200+s.earth*30:s.phase==='tower'?70+s.tower:s.phase==='feast'?14+s.eaten.length*5:
+export const size = s => s.phase==='island'?Math.round(appetite(s).scale*10)/10:s.phase==='heart'?4800:s.phase==='space'?1200+s.earth*30:s.phase==='tower'?70+s.tower:s.phase==='feast'?14+s.eaten.length*5:
  Math.round((1+Math.min(8,s.mass)*0.19+(s.posts===3?1:0)+(s.route==='low'?4:0))*10)/10;
 export function toll(s,route){
  const a=s.mode==='daily'?chart(s.day):['',3,4];
@@ -76,11 +77,17 @@ export function toolBonus(s,hit){
  const previous=s.hits.filter(h=>h[0]===hit[0]);
  return previous.length&&previous.every(h=>h[5]!==hit[5])?250:0;
 }
-export function act(s,kind,id,flavor,hit,percent){
+export function act(s,kind,id,flavor,hit,percent,extra,afloat){
  if(s.ended||!MOVES.includes(kind))return false;
  const daily=s.mode==='daily',player=helm(s);
  let points=0;
  switch(kind){
+  case 'graze':
+   if(s.mode!=='roam'||!(points=feed(s,hit,flavor,percent,afloat)))return false;
+   break;
+  case 'orbit':
+   if(s.phase!=='island'||s.mode!=='roam'||s.harvest<ORBIT)return false;
+   s.phase='space';return true;
   case 'eat':
    if(s.phase!=='snack'||!hit)return false;
    s.hits.push(hit);
@@ -156,6 +163,7 @@ export function logScore(log,s){
   entry.attempts++;
   if(s.ended==='won')entry.best=Math.min(entry.best||Infinity,s.bites);
  }else if(s.mode==='rush'&&s.ended)log.rush=Math.max(log.rush||0,s.points);
+ else if(s.mode==='roam'&&s.ended==='won')log.feasts=(log.feasts||0)+1;
  else if(s.mode==='voyage'&&s.ended==='won')log.voyages=(log.voyages||0)+1;
  return log;
 }
