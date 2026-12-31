@@ -1,4 +1,4 @@
-import {fresh,act,star,crewLeg,helm,canSlice,switchTool,toolBonus,parseVoyage,logScore,dayUTC,dateLabel,chart,par,toll,size,checkSave,validBook,shareCode,invite,medal,FLAVORS,MAX_BITES} from './rules.js';
+import {fresh,act,star,crewLeg,helm,canSlice,switchTool,toolBonus,parseVoyage,logScore,dayUTC,dateLabel,chart,par,toll,size,checkSave,validBook,shareCode,invite,challengeVerb,medal,FLAVORS,MAX_BITES} from './rules.js';
 const $=id=>document.getElementById(id), game=$('play'),screen=$('ocean'),shade=game.querySelector('.shade');
 const symbol=n=>$('icons').querySelector('.i-'+n).cloneNode(true);
 const narrow=matchMedia('(max-width: 720px), (max-height: 520px) and (orientation: landscape)');
@@ -105,10 +105,16 @@ function menu(){
  souvenir=null;
  active=false;panel='';s=fresh();recent=[];release();notice('');
  shade.hidden=true;$('hud').hidden=true;$('deck').hidden=false;$('pause').hidden=true;
- $('start').querySelector('span').textContent=save?'Continue':'Play';
- $('daily').querySelector('span').textContent=claim?'Challenge':'Daily Bite';
+ if(claim&&claim.day<dayUTC()-6)claim=null;
+ const voyage=claim?$('daily'):$('start'),puzzle=claim?$('start'):$('daily');
+ voyage.querySelector('svg').replaceWith(symbol('play'));
+ voyage.querySelector('span').textContent=save?'Continue':'Play';
+ voyage.onclick=()=>{unlock();launch('voyage',dayUTC(),!!save)};
+ puzzle.querySelector('svg').replaceWith(symbol('calendar'));
+ puzzle.querySelector('span').textContent=claim?'Challenge':'Daily Bite';
+ puzzle.onclick=()=>{unlock();dailyMenu()};
  $('invite-note').hidden=!claim;
- if(claim)$('invite-note').textContent=claim.score?'Beat '+claim.score+' bites':dateLabel(claim.day);
+ if(claim)$('invite-note').textContent=claim.score?challengeVerb(claim.day,claim.score)+' '+claim.score+' bites':dateLabel(claim.day);
  $('book').hidden=false;game.classList.remove('playing');overlay();view?.sync(s,true,'reset');
 }
 function syncHud(){
@@ -165,8 +171,6 @@ function launch(mode,day=dayUTC(),resume=false,crew=2){
  if(mode==='rush')notice('90 seconds · Reach the core!');
  if(!persistent)notice('Storage is unavailable. This session only.',3200);
 }
-$('start').onclick=()=>{unlock();launch('voyage',dayUTC(),!!save)};
-$('daily').onclick=()=>{unlock();dailyMenu()};
 $('rush').onclick=()=>{unlock();launch('rush')};
 $('pause').onclick=()=>pause();
 $('center').onclick=()=>view?.resetView();
@@ -430,7 +434,7 @@ function finish(){
 async function share(day,score){
  const link=new URL('/eat-the-earth/',location.origin);
  if(Number.isInteger(day))link.searchParams.set('challenge',shareCode(day,score));
- const text=score?'I cleared '+chart(day)[0]+' in '+score+' bites. Can you beat it?':'Can you eat the Earth in Crumb Coast? Play the free 3D cake game.';
+ const text=score?'I cleared '+chart(day)[0]+' in '+score+' bites. Can you '+challengeVerb(day,score).toLowerCase()+' it?':day!=null?'Try '+chart(day)[0]+' in Crumb Coast. Can you reach the berry in '+par(day)+' bites?':'Can you eat the Earth in Crumb Coast? Play the free 3D cake game.';
  try{
   if(navigator.share&&matchMedia('(pointer: coarse)').matches){await navigator.share({title:'Crumb Coast',text,url:link.href});return}
   await navigator.clipboard.writeText(link.href);notice('Link copied');

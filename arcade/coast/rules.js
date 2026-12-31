@@ -37,6 +37,7 @@ export function switchTool(s){
  return true;
 }
 export const par = d => Math.min(3+chart(d)[1],4+chart(d)[2]);
+export const challengeVerb = (day,score) => score===par(day)?'Match':'Beat';
 export const shareCode = (day,bites) => 'bay1-'+day+'-'+bites;
 export function invite(code,today=dayUTC()){
  const match=/^bay1-(\d{5})-(\d{1,2})$/.exec(code);
