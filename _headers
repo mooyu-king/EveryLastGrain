@@ -1,0 +1,4 @@
+# Dedicated arcade players
+/player/crumb-coast/*
+  Content-Security-Policy: frame-ancestors 'self' https://bloodmoney2.app https://cobb-can-move.net https://templeofthejackal.com https://penfight.org https://frankiesfunhouse.org https://digoutthevillage.xyz
+  X-Robots-Tag: noindex
