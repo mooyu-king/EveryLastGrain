@@ -1,4 +1,4 @@
-const cacheName = 'every-last-grain-shell-v12-arcade-74c7cd0de5';
+const cacheName = 'every-last-grain-shell-v12-arcade-b820a75180';
 const shell = ["/arcade/arcade.js","/arcade/arcade.css",'/', '/guide/', '/assets/style.css', '/assets/app.js', '/assets/guide.js', '/assets/first-dig.webp', '/assets/mark-64.png'];
 
 self.addEventListener('install', (event) => {
